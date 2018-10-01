@@ -10,7 +10,7 @@ using namespace runtime_testing;
 
 
 int main() {
-    initializeTestingDriver(std::cout);
+    initializeTestingDriver();
 
     test("This is a passing test!", [&]() {
         expect(1 + 2 == 3);
@@ -23,3 +23,6 @@ int main() {
     return finalizeTesting();
 }
 ```
+
+There is a lot to see here. First of all, you can see there is a bit of boiler-plate: the first and last lines of
+code in the `main` function
