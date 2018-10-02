@@ -19,9 +19,92 @@ int main() {
 }
 ```
 
-There is a lot to see here. First of all, the two main objects that are called: `test` and `expect`. They are both macro-s, therefore they belong to no namespace. `test` is called with two parameters: a `std::string` that represents the description of the test and a `std::function<void()>` representing the test function itself. Inside the test function, operations can be executed safely, since possible failure is caught and reported. After executing different operations, you generally want to verify that some state is the way we want it to be. In this case, the `expect` macro can be called with a single argument (a boolean expression) and the test fails if the expectation fails.
+Note: both `test` and `expect` are macro-s, and therefore belong to no namespace.
 
-For example, the output for this program is:
+`test` is the main macro of the library, and it does exactly what it says: it defines a test. Although not obvious from the implementation, the signature is similar to:
+```cpp
+void test(std::string description, std::function<void()> testFunc);
+```
+Inside the test function, operations can be executed safely, since possible failure is caught and reported. 
+
+After executing different operations, you generally want to verify that some state is the way we want it to be. In this case, the `expect` macro can be called to _assert_ a boolean expression evaluates to `true`. The signature is simple:
+```cpp
+void expect(bool expr);
+```
+Once an expectation fails, the test stops, reports the failure and is considered a `failed` test. All expectations inside a test must pass for the test to be considered `passed`.
+
+# Remove boiler-plate: setUp and tearDown
+Imagine the following test suite:
+```cpp
+#include <algorithm>
+#include <runtime_testing>
+
+int main() {
+    std::vector<int> v;
+
+    test("After pushing back 3, 4 and 5, v has size 3", [&]() {
+        v.push_back(3);
+        v.push_back(4);
+        v.push_back(5);
+        expect(v.size() == 3);
+        v.clear();
+    });
+
+    test("After pushing back 3, 4 and 5, v is equal to {3, 4, 5}", [&]() {
+        v.push_back(3);
+        v.push_back(4);
+        v.push_back(5);
+        expect(v == std::vector<int>{3, 4, 5});
+        v.clear();
+    });
+
+    test("After pushing back 3, 4 and 5, v does not contain '6'", [&]() {
+        v.push_back(3);
+        v.push_back(4);
+        v.push_back(5);
+        expect(std::find(v.begin(), v.end(), 6) == v.end());
+        v.clear();
+    });
+
+    return runtime_testing::finalizeTesting();
+}
+```
+It is clear that there is a lot of duplicate code in all 3 tests, both before the main expectation and after it. Writing that code multiple times makes the tests bug-prone, harder to read and maintain. Second, what if a test fails on an `expect` call? Then it will not be cleared after the test, since the execution halts and goes directly to the next test. Here is where we can use two new macro-s, `setUp` and `tearDown`:
+```cpp
+#include <algorithm>
+#include <runtime_testing>
+
+int main() {
+    std::vector<int> v;
+
+    setUp([&]() {
+        v.push_back(3);
+        v.push_back(4);
+        v.push_back(5);
+    });
+
+    tearDown([&]() {
+        v = std::vector<int>();
+    });
+
+    test("After pushing back 3, 4 and 5, v has size 3", [&]() {
+        expect(v.size() == 3);
+    });
+
+    test("After pushing back 3, 4 and 5, v is equal to {3, 4, 5}", [&]() {
+        expect(v == std::vector<int>{3, 4, 5});
+    });
+
+    test("After pushing back 3, 4 and 5, v does not contain '6'", [&]() {
+        expect(std::find(v.begin(), v.end(), 6) == v.end());
+    });
+
+    return runtime_testing::finalizeTesting();
+}
+```
+
+# Output, return code and reports
+For example, the output for the first program shown in the tour is:
 ```text
 base.cpp:5: This is a passing test!: PASSED
 base.cpp:9: This is a failing test!: FAILED
