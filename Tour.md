@@ -69,7 +69,7 @@ int main() {
     return runtime_testing::finalizeTesting();
 }
 ```
-It is clear that there is a lot of duplicate code in all 3 tests, both before the main expectation and after it. Writing that code multiple times makes the tests bug-prone, harder to read and maintain. Second, what if a test fails on an `expect` call? Then it will not be cleared after the test, since the execution halts and goes directly to the next test. Here is where we can use two new macro-s, `setUp` and `tearDown`:
+It is clear that there is a lot of duplicate code in all 3 tests, both before the main expectation and after it. Writing that code multiple times makes the tests bug-prone, harder to read and maintain. Second, what if a test fails on an `expect` call? Then the vector will not be cleared after the `expect`, since the execution halts and goes directly to the next test. Here is where we can use two new macro-s, `setUp` and `tearDown`:
 ```cpp
 #include <algorithm>
 #include <runtime_testing>
@@ -84,7 +84,7 @@ int main() {
     });
 
     tearDown([&]() {
-        v = std::vector<int>();
+        v.clear();
     });
 
     test("After pushing back 3, 4 and 5, v has size 3", [&]() {
@@ -102,6 +102,7 @@ int main() {
     return runtime_testing::finalizeTesting();
 }
 ```
+This gives us the same effect, but in a safer and cleaner manner: the `setUp` is executed before each test and the `tearDown` after each test (no matter whether it passed or failed).
 
 # Output, return code and reports
 For example, the output for the first program shown in the tour is:
