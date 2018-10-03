@@ -4,9 +4,10 @@ Welcome to the C++ Runtime Testing library tour! Here, you can find out how and 
 The core of the library stands in the "test" and "expect" macros. Here is the most basic example of a test suite
 you can write using this library:
 ```cpp
-#include <runtime_testing>
+#include <ktest>
 
 int main() {
+
     test("This is a passing test!", [&]() {
         expect(1 + 2 == 3);
     });
@@ -15,7 +16,7 @@ int main() {
         expect(3 * 3 == 6);
     });
 
-    return runtime_testing::finalizeTesting();
+    return ktest::finalizeTesting();
 }
 ```
 
@@ -37,7 +38,7 @@ Once an expectation fails, the test stops, reports the failure and is considered
 Imagine the following test suite:
 ```cpp
 #include <algorithm>
-#include <runtime_testing>
+#include <ktest>
 
 int main() {
     std::vector<int> v;
@@ -66,13 +67,13 @@ int main() {
         v.clear();
     });
 
-    return runtime_testing::finalizeTesting();
+    return ktest::finalizeTesting();
 }
 ```
 It is clear that there is a lot of duplicate code in all 3 tests, both before the main expectation and after it. Writing that code multiple times makes the tests bug-prone, harder to read and maintain. Second, what if a test fails on an `expect` call? Then the vector will not be cleared after the `expect`, since the execution halts and goes directly to the next test. Here is where we can use two new macro-s, `setUp` and `tearDown`:
 ```cpp
 #include <algorithm>
-#include <runtime_testing>
+#include <ktest>
 
 int main() {
     std::vector<int> v;
@@ -99,7 +100,7 @@ int main() {
         expect(std::find(v.begin(), v.end(), 6) == v.end());
     });
 
-    return runtime_testing::finalizeTesting();
+    return ktest::finalizeTesting();
 }
 ```
 This gives us the same effect, but in a safer and cleaner manner: the `setUp` is executed before each test and the `tearDown` after each test (no matter whether it passed or failed). 
@@ -107,7 +108,7 @@ This gives us the same effect, but in a safer and cleaner manner: the `setUp` is
 # Groups
 Set-ups and tear-downs seem nice and all, but it's not great that _all_ tests must have the same setUp and tearDown. Generally, we don't want to create a test file only for `after 3 push_backs` tests, but rather for a larger piece of functionality (say, the whole `std::vector`, or at least more configurations for a method of it). You can do this using the `group` macro:
 ```cpp
-#include <runtime_testing>
+#include <ktest>
 
 int main() {
     std::vector<int> v;
@@ -152,7 +153,7 @@ int main() {
         } catch(...) { /* All ok; */ }
     });
 
-    return runtime_testing::finalizeTesting();
+    return ktest::finalizeTesting();
 }
 ```
 As you can see above, we have used the `setUp` macro at the `main` scope to make sure the vector is clean at the start of each test. Inside, we defined a `group` of tests, but then inside that group, we again defined a setUp. What happens is that *both* setUps are executed before the tests in the group, but only the outer one for tests outside the group. They are applied in definition order (the top-most one comes first, and then the in-group one). You can have as many layers of groups as you want / as many groups as you want on the same layer, and they will all behave this way: all tests between the group start and the group end are preceded by the group's setUp and postceded by the group's tearDown. In the output of the tests, all group descriptions for the nests of a test are pre-pended to the test's own description:
