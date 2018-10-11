@@ -1,13 +1,12 @@
 Welcome to the C++ Runtime Testing library tour! Here, you can find out how and why you should use this library.
 
 # Tests & expectations
-The core of the library stands in the "test" and "expect" macros. Here is the most basic example of a test suite
+The core of the library stands in the "test" and "expect" macros. Here is the most basic example of a test case
 you can write using this library:
 ```cpp
-#include <ktest>
+#include <kktest>
 
-int main() {
-
+void testCase() {
     test("This is a passing test!", [&]() {
         expect(1 + 2 == 3);
     });
@@ -15,8 +14,6 @@ int main() {
     test("This is a failing test!", [&]() {
         expect(3 * 3 == 6);
     });
-
-    return ktest::finalizeTesting();
 }
 ```
 
@@ -38,9 +35,11 @@ Once an expectation fails, the test stops, reports the failure and is considered
 Imagine the following test suite:
 ```cpp
 #include <algorithm>
-#include <ktest>
+#include <vector>
 
-int main() {
+#include <kktest>
+
+void testCase() {
     std::vector<int> v;
 
     test("After pushing back 3, 4 and 5, v has size 3", [&]() {
@@ -66,16 +65,16 @@ int main() {
         expect(std::find(v.begin(), v.end(), 6) == v.end());
         v.clear();
     });
-
-    return ktest::finalizeTesting();
 }
 ```
 It is clear that there is a lot of duplicate code in all 3 tests, both before the main expectation and after it. Writing that code multiple times makes the tests bug-prone, harder to read and maintain. Second, what if a test fails on an `expect` call? Then the vector will not be cleared after the `expect`, since the execution halts and goes directly to the next test. Here is where we can use two new macro-s, `setUp` and `tearDown`:
 ```cpp
 #include <algorithm>
-#include <ktest>
+#include <vector>
 
-int main() {
+#include <kktest>
+
+void testCase() {
     std::vector<int> v;
 
     setUp([&]() {
@@ -99,8 +98,6 @@ int main() {
     test("After pushing back 3, 4 and 5, v does not contain '6'", [&]() {
         expect(std::find(v.begin(), v.end(), 6) == v.end());
     });
-
-    return ktest::finalizeTesting();
 }
 ```
 This gives us the same effect, but in a safer and cleaner manner: the `setUp` is executed before each test and the `tearDown` after each test (no matter whether it passed or failed). 
@@ -108,9 +105,11 @@ This gives us the same effect, but in a safer and cleaner manner: the `setUp` is
 # Groups
 Set-ups and tear-downs seem nice and all, but it's not great that _all_ tests must have the same setUp and tearDown. Generally, we don't want to create a test file only for `after 3 push_backs` tests, but rather for a larger piece of functionality (say, the whole `std::vector`, or at least more configurations for a method of it). You can do this using the `group` macro:
 ```cpp
-#include <ktest>
+#include <vector>
 
-int main() {
+#include <kktest>
+
+void testCase() {
     std::vector<int> v;
 
     setUp([&]() {
@@ -152,8 +151,6 @@ int main() {
             fail("Did not throw.");
         } catch(...) { /* All ok; */ }
     });
-
-    return ktest::finalizeTesting();
 }
 ```
 As you can see above, we have used the `setUp` macro at the `main` scope to make sure the vector is clean at the start of each test. Inside, we defined a `group` of tests, but then inside that group, we again defined a setUp. What happens is that *both* setUps are executed before the tests in the group, but only the outer one for tests outside the group. They are applied in definition order (the top-most one comes first, and then the in-group one). You can have as many layers of groups as you want / as many groups as you want on the same layer, and they will all behave this way: all tests between the group start and the group end are preceded by the group's setUp and postceded by the group's tearDown. In the output of the tests, all group descriptions for the nests of a test are pre-pended to the test's own description:
@@ -166,7 +163,7 @@ group.cpp:39: v.at(4) throws on empty vector: PASSED
 ```
 
 # Output, return code and reports
-The testing driver actually logs the output for tests while executing. Also, the `runtime_testing::finalizeTesting()` at the end of the test file generates a report JSON (by default called `report.json`) that encapsulates all the information available about this test run.
+The testing driver actually logs the output for tests while executing. Also, if passed the `-r` or `--report=` option, the suite creates a report JSON (implicitly called `report.json`) that encapsulates all the information available about this test run.
 For example, the output for the first program shown in the tour is:
 ```text
 base.cpp:5: This is a passing test!: PASSED
@@ -176,7 +173,7 @@ base.cpp:9: This is a failing test!: FAILED
 Process finished with exit code 1
 ```
 
-The exit code is `0` if all tests pass, or equal to the number of failed tests if tests failed. Also, the `runtime_testing::finalizeTesting()` at the end of the test generates a file (by default called `report.json`) that encapsulates all the information available about this test run. The JSON for the example above looks something like this:
+The exit code is `0` if all tests pass, or equal to the number of failed tests if tests failed. The report for the example above looks something like this:
 ```json
 {
   "numTests": 2,
